@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어두운 역 제작 도구함</title>
+<link rel="stylesheet" href="studio.css?v=1">
+</head>
+<body>
+<!-- 어두운 역 v4 제작 도구함: 표 편집 · 지도 편집 · 참조 검사 · 시험 실행. 게임과 같은 서버에서 /v4/studio/ 로 연다. 엔진 파일을 그대로 읽는다. -->
+<header id="top">
+  <div class="brand">어두운 역 <span>제작 도구함</span></div>
+  <nav id="tabs">
+    <button type="button" data-tab="tables" class="on">표 편집 <kbd>1</kbd></button>
+    <button type="button" data-tab="map">지도 <kbd>2</kbd></button>
+    <button type="button" data-tab="refs">참조 검사 <kbd>3</kbd></button>
+    <button type="button" data-tab="play">시험 실행 <kbd>4</kbd></button>
+  </nav>
+  <div id="status">
+    <button type="button" id="checkBadge" class="badge" title="표 검사(schema.js) 결과 — 누르면 목록">검사 …</button>
+    <span id="dirtyInfo" class="muted"></span>
+    <button type="button" id="btnConnect" title="v4/data 폴더를 골라 연결하면 저장이 그 자리에 바로 쓴다 (Chrome·Edge)">data 폴더 연결</button>
+    <button type="button" id="btnSave" class="primary" title="Ctrl+S">저장</button>
+  </div>
+</header>
+<div id="checkPanel" hidden></div>
+<main>
+  <section id="tab-tables" class="tab on"></section>
+  <section id="tab-map" class="tab"></section>
+  <section id="tab-refs" class="tab"></section>
+  <section id="tab-play" class="tab"></section>
+</main>
+<div id="toast" hidden></div>
+<datalist id="dl-flags"></datalist>
+<datalist id="dl-numbers"></datalist>
+<datalist id="dl-objects"></datalist>
+<datalist id="dl-people"></datalist>
+<datalist id="dl-who"></datalist>
+<datalist id="dl-maps"></datalist>
+<datalist id="dl-lines"></datalist>
+<datalist id="dl-events"></datalist>
+<datalist id="dl-axes"></datalist>
+<datalist id="dl-images"></datalist>
+
+<script src="../engine/rng.js"></script>
+<script src="../engine/cond.js"></script>
+<script src="../engine/schema.js"></script>
+<script src="../engine/tables.js"></script>
+<script src="../engine/identity.js"></script>
+<script src="../engine/effects.js"></script>
+<script src="../engine/night.js"></script>
+<script src="../engine/ledger.js"></script>
+<script src="../engine/engine.js"></script>
+<script src="refs.js?v=1"></script>
+<script src="store.js?v=1"></script>
+<script src="ui.js?v=1"></script>
+<script src="tab_tables.js?v=1"></script>
+<script src="tab_map.js?v=1"></script>
+<script src="tab_refs.js?v=1"></script>
+<script src="tab_play.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

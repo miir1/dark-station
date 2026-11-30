@@ -8,3 +8,6 @@
 - 브라우저: `<script>` 로 rng → cond → schema → tables → identity → effects → night → ledger → engine → save 순서로 읽으면 `window.DS4.*` 에 붙는다. 표는 fetch 해서 `DS4.tables.load({...})` 에 넘긴다.
 - 상태는 함수 없는 순수 JSON(난수 포함). 화면은 `DS4.engine.view(state, db)` 만 읽고, 조작은 `dispatch` 로만. `DS4.engine.setFast(true)` 가 `?fast=1` 훅(연출 지연 상수 전부 0).
 - 표 검사만 하려면: `node -e "console.log(require('./v4/engine/tables.js').validate(require('./v4/engine/tables.js').loadDir('v4/data').raw))"` — 오류가 있으면 `TableError` 가 행·열을 적어 준다.
+
+## 제작 도구함
+`studio.bat` 또는 `http://localhost:8512/v4/studio/` — 표 편집 · 지도 편집 · 참조 검사 · 시험 실행. 설명은 `studio/README.md`. 명령줄 참조 검사: `node v4/tools/refs.js`.
