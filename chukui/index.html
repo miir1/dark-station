@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>축의금 정산기</title>
+<style>
+  :root { --bg:#faf7f2; --card:#fff; --ink:#222; --sub:#777; --line:#e6e0d6; --accent:#b5543c; --accent2:#f3e3dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:760px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:4px 0 14px; display:flex; align-items:center; gap:8px; }
+  h1 input { font:inherit; border:none; background:transparent; color:var(--ink); width:100%; padding:2px 0; border-bottom:1px dashed transparent; }
+  h1 input:focus { outline:none; border-bottom-color:var(--line); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .summary { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .summary .label { font-size:13px; color:var(--sub); }
+  .summary .val { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .summary .total .val { color:var(--accent); }
+  .breakdown { margin-top:8px; font-size:13px; color:var(--sub); line-height:1.7; }
+  form .row { display:grid; grid-template-columns:80px 1fr 1fr; gap:8px; }
+  label { display:block; font-size:12px; color:var(--sub); margin-bottom:3px; }
+  input[type=text], input[type=number], input[type=search] { width:100%; font-size:18px; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:#fff; padding:8px 12px; }
+  .quick button { padding:6px 10px; font-size:14px; }
+  .quick button:hover { background:var(--accent2); }
+  .primary { background:var(--accent); color:#fff; border-color:var(--accent); font-size:17px; font-weight:600; width:100%; padding:12px; margin-top:10px; }
+  .primary:hover { filter:brightness(1.05); }
+  .hint { font-size:12px; color:var(--sub); margin-top:6px; min-height:16px; }
+  .hint.warn { color:#c0392b; }
+  .tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .tools input[type=search] { flex:1; min-width:140px; font-size:15px; padding:8px; }
+  .tools button { font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { padding:9px 6px; border-bottom:1px solid var(--line); text-align:left; }
+  th { font-size:12px; color:var(--sub); font-weight:600; cursor:pointer; user-select:none; white-space:nowrap; }
+  td.num { width:60px; color:var(--sub); }
+  td.amt, th.amt { text-align:right; }
+  td.act { width:90px; text-align:right; white-space:nowrap; }
+  td.act button { padding:3px 7px; font-size:12px; }
+  tr.editing td { background:var(--accent2); }
+  td input { font-size:15px !important; padding:5px !important; }
+  .empty { text-align:center; color:var(--sub); padding:30px 0; }
+  .danger { color:#c0392b; }
+  .foot { font-size:12px; color:var(--sub); text-align:center; margin:14px 0 30px; }
+  @media (max-width:520px) { form .row { grid-template-columns:64px 1fr; } form .row .amtbox { grid-column:1 / -1; } .summary .val { font-size:21px; } }
+  @media print {
+    body { background:#fff; } .noprint { display:none !important; } .card { border:none; padding:0; }
+    td.act, th.act { display:none; } th, td { padding:5px; font-size:12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💐 <input id="title" type="text" value="축의금 정산" aria-label="제목"></h1>
+
+  <div class="card">
+    <div class="summary">
+      <div><div class="label">인원</div><div class="val" id="count">0명</div></div>
+      <div class="total"><div class="label">합계</div><div class="val" id="total">0원</div></div>
+    </div>
+    <div class="breakdown" id="breakdown"></div>
+  </div>
+
+  <form class="card noprint" id="form" autocomplete="off">
+    <div class="row">
+      <div><label for="fNo">번호</label><input id="fNo" type="number" min="1" inputmode="numeric"></div>
+      <div><label for="fName">이름</label><input id="fName" type="text" placeholder="홍길동"></div>
+      <div class="amtbox"><label for="fAmt">금액 (원)</label><input id="fAmt" type="text" inputmode="numeric" placeholder="50,000"></div>
+    </div>
+    <div class="quick" id="quick"></div>
+    <button class="primary" type="submit">추가 (Enter)</button>
+    <div class="hint" id="hint">금액 칸에 숫자만 입력하세요. "5" 처럼 1,000 미만이면 만 원 단위로 계산합니다 (5 → 50,000원).</div>
+  </form>
+
+  <div class="card">
+    <div class="tools noprint" style="margin-bottom:8px">
+      <input id="search" type="search" placeholder="이름·번호 검색">
+      <button id="btnCsv">엑셀(CSV) 저장</button>
+      <button id="btnPrint">인쇄</button>
+      <button id="btnBackup">백업</button>
+      <button id="btnRestore">복원</button>
+      <button id="btnClear" class="danger">전체 삭제</button>
+      <input id="fileIn" type="file" accept=".json,application/json" hidden>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-k="no">번호</th><th data-k="name">이름</th><th data-k="amt" class="amt">금액</th><th class="act"></th>
+      </tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+  <div class="foot noprint">인터넷 없이 작동합니다 · 입력한 내용은 이 기기 브라우저에 자동 저장됩니다</div>
+</div>
+
+<script>
+(() => {
+  const KEY = 'chukui-v1';
+  const $ = id => document.getElementById(id);
+  const won = n => (n || 0).toLocaleString('ko-KR') + '원';
+  const parseAmt = s => {
+    let n = parseInt(String(s).replace(/[^\d]/g, ''), 10);
+    if (!n) return 0;
+    if (n < 1000) n *= 10000;          // 5 → 50,000
+    return n;
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  let state = { title: '축의금 정산', rows: [] };
+  let sort = { k: 'no', dir: 1 };
+  let editId = null;
+
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.rows)) state = s; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { alert('저장 공간 오류: 백업 버튼으로 파일을 저장해 두세요.'); } };
+
+  const nextNo = () => state.rows.reduce((m, r) => Math.max(m, r.no), 0) + 1;
+
+  // quick amount buttons
+  [30000, 50000, 70000, 100000, 150000, 200000, 300000, 500000].forEach(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = (v / 10000) + '만';
+    b.onclick = () => { $('fAmt').value = v.toLocaleString('ko-KR'); $('fAmt').focus(); };
+    $('quick').appendChild(b);
+  });
+
+  // live comma formatting
+  $('fAmt').addEventListener('input', e => {
+    const d = e.target.value.replace(/[^\d]/g, '');
+    e.target.value = d ? Number(d).toLocaleString('ko-KR') : '';
+  });
+
+  const hint = (msg, warn) => { $('hint').textContent = msg; $('hint').className = 'hint' + (warn ? ' warn' : ''); };
+
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const no = parseInt($('fNo').value, 10) || nextNo();
+    const name = $('fName').value.trim();
+    const amt = parseAmt($('fAmt').value);
+    if (!name) { hint('이름을 입력하세요.', true); $('fName').focus(); return; }
+    if (!amt) { hint('금액을 입력하세요.', true); $('fAmt').focus(); return; }
+    if (state.rows.some(r => r.no === no) && !confirm(no + '번은 이미 있습니다. 그래도 추가할까요?')) return;
+    state.rows.push({ id: Date.now() + Math.random(), no, name, amt });
+    save();
+    hint(`${no}번 ${name} ${won(amt)} 추가됨`);
+    $('fName').value = ''; $('fAmt').value = ''; $('fNo').value = nextNo();
+    render(); $('fName').focus();
+  });
+
+  // Enter in name → move to amount
+  $('fName').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && $('fName').value.trim() && !$('fAmt').value) { e.preventDefault(); $('fAmt').focus(); }
+  });
+
+  $('title').value = state.title;
+  $('title').addEventListener('input', e => { state.title = e.target.value; document.title = state.title || '축의금 정산기'; save(); });
+  document.title = state.title || '축의금 정산기';
+
+  $('search').addEventListener('input', render);
+
+  document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    sort = sort.k === k ? { k, dir: -sort.dir } : { k, dir: 1 };
+    render();
+  });
+
+  function render() {
+    const rows = state.rows;
+    const total = rows.reduce((s, r) => s + r.amt, 0);
+    $('count').textContent = rows.length + '명';
+    $('total').textContent = won(total);
+
+    const by = {};
+    rows.forEach(r => by[r.amt] = (by[r.amt] || 0) + 1);
+    $('breakdown').innerHTML = Object.keys(by).map(Number).sort((a, b) => a - b)
+      .map(a => `${won(a)} × ${by[a]}명`).join(' &nbsp;·&nbsp; ');
+
+    const q = $('search').value.trim();
+    let view = rows.filter(r => !q || r.name.includes(q) || String(r.no) === q);
+    view.sort((a, b) => {
+      const x = a[sort.k], y = b[sort.k];
+      return (typeof x === 'string' ? x.localeCompare(y, 'ko') : x - y) * sort.dir;
+    });
+    document.querySelectorAll('th[data-k]').forEach(th => {
+      const base = th.textContent.replace(/ [▲▼]$/, '');
+      th.textContent = base + (th.dataset.k === sort.k ? (sort.dir > 0 ? ' ▲' : ' ▼') : '');
+    });
+
+    if (!view.length) {
+      $('list').innerHTML = `<tr><td colspan="4" class="empty">${rows.length ? '검색 결과가 없습니다' : '아직 기록이 없습니다'}</td></tr>`;
+      return;
+    }
+    $('list').innerHTML = view.map(r => r.id === editId ? `
+      <tr class="editing" data-id="${r.id}">
+        <td class="num"><input type="number" class="eNo" value="${r.no}"></td>
+        <td><input type="text" class="eName" value="${esc(r.name)}"></td>
+        <td class="amt"><input type="text" inputmode="numeric" class="eAmt" value="${r.amt.toLocaleString('ko-KR')}" style="text-align:right"></td>
+        <td class="act"><button data-a="ok">저장</button> <button data-a="cancel">취소</button></td>
+      </tr>` : `
+      <tr data-id="${r.id}">
+        <td class="num">${r.no}</td><td>${esc(r.name)}</td><td class="amt">${won(r.amt)}</td>
+        <td class="act noprint"><button data-a="edit">수정</button> <button data-a="del" class="danger">삭제</button></td>
+      </tr>`).join('');
+  }
+
+  $('list').addEventListener('click', e => {
+    const a = e.target.dataset.a; if (!a) return;
+    const tr = e.target.closest('tr'); const id = Number(tr.dataset.id);
+    const r = state.rows.find(x => x.id === id); if (!r) return;
+    if (a === 'edit') { editId = id; render(); return; }
+    if (a === 'cancel') { editId = null; render(); return; }
+    if (a === 'del') {
+      if (confirm(`${r.no}번 ${r.name} (${won(r.amt)}) 을(를) 삭제할까요?`)) { state.rows = state.rows.filter(x => x !== r); save(); render(); }
+      return;
+    }
+    if (a === 'ok') {
+      const name = tr.querySelector('.eName').value.trim();
+      const amt = parseAmt(tr.querySelector('.eAmt').value);
+      const no = parseInt(tr.querySelector('.eNo').value, 10) || r.no;
+      if (!name || !amt) { alert('이름과 금액을 확인하세요.'); return; }
+      Object.assign(r, { no, name, amt }); editId = null; save(); render();
+    }
+  });
+  $('list').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.target.closest('tr.editing')) e.target.closest('tr').querySelector('[data-a=ok]').click();
+    if (e.key === 'Escape') { editId = null; render(); }
+  });
+
+  const download = (name, text, type) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const fname = ext => (state.title || '축의금').replace(/[\\/:*?"<>|]/g, '') + '_' + new Date().toISOString().slice(0, 10) + '.' + ext;
+  const csvCell = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+
+  $('btnCsv').onclick = () => {
+    const rows = [...state.rows].sort((a, b) => a.no - b.no);
+    const lines = ['번호,이름,금액'].concat(rows.map(r => [r.no, csvCell(r.name), r.amt].join(',')));
+    lines.push(`합계,${rows.length}명,${rows.reduce((s, r) => s + r.amt, 0)}`);
+    download(fname('csv'), '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  };
+  $('btnPrint').onclick = () => { sort = { k: 'no', dir: 1 }; $('search').value = ''; render(); window.print(); };
+  $('btnBackup').onclick = () => download(fname('json'), JSON.stringify(state, null, 1), 'application/json');
+  $('btnRestore').onclick = () => $('fileIn').click();
+  $('fileIn').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const s = JSON.parse(rd.result);
+        if (!Array.isArray(s.rows)) throw 0;
+        if (!confirm(`백업에서 ${s.rows.length}건을 불러옵니다. 현재 기록(${state.rows.length}건)은 대체됩니다. 계속할까요?`)) return;
+        state = s; $('title').value = s.title || ''; save(); $('fNo').value = nextNo(); render();
+      } catch (err) { alert('올바른 백업 파일이 아닙니다.'); }
+    };
+    rd.readAsText(f); e.target.value = '';
+  };
+  $('btnClear').onclick = () => {
+    if (!state.rows.length) return;
+    if (confirm('모든 기록을 삭제할까요? (먼저 백업을 권장합니다)') && confirm('정말 삭제합니다. 되돌릴 수 없습니다.')) {
+      state.rows = []; save(); $('fNo').value = 1; render();
+    }
+  };
+
+  $('fNo').value = nextNo();
+  render();
+  $('fName').focus();
+})();
+</script>
+</body>
+</html>
