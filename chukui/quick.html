@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>축의금 빠른집계</title>
+<script>/*__APP__*/</script>
+<style>
+  :root { --bg:#faf7f2; --card:#fff; --ink:#222; --sub:#777; --line:#e6e0d6; --accent:#b5543c; --accent2:#f3e3dc; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:720px; margin:0 auto; padding:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .top { position:sticky; top:0; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.07); display:grid; grid-template-columns:auto auto 1fr; gap:18px; align-items:end; }
+  .top .label { font-size:12px; color:var(--sub); }
+  .top .val { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .top .total { text-align:right; }
+  .top .total .val { color:var(--accent); font-size:28px; }
+  .sec { display:flex; justify-content:space-between; align-items:baseline; margin:2px 0 6px; font-size:13px; color:var(--sub); }
+  .sec b { color:var(--ink); font-size:15px; }
+  button { font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#fff; padding:8px 12px; touch-action:manipulation; color:var(--ink); }
+  button:active { transform:scale(.96); }
+  .pick { display:grid; gap:6px; }
+  .pick button { font-size:20px; font-weight:600; padding:13px 0; font-variant-numeric:tabular-nums; }
+  .tk { grid-template-columns:repeat(7, 1fr); }
+  .tk button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .amt { grid-template-columns:repeat(3, 1fr); margin-top:12px; }
+  .amt button { background:var(--accent2); border-color:#e8cfc4; color:#7a3322; padding:18px 0; font-size:21px; }
+  .direct { display:flex; gap:6px; margin-top:8px; }
+  .direct input { flex:1; min-width:0; font-size:17px; padding:10px; border:1px solid var(--line); border-radius:10px; }
+  .direct input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .direct button { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  .last { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:10px 12px; border-radius:10px; background:#eef6ee; color:#245c2a; font-size:15px; min-height:46px; }
+  .last.empty { background:#f4f1ec; color:var(--sub); }
+  .last button { font-size:14px; padding:6px 12px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { font-size:12px; color:var(--sub); font-weight:600; }
+  th:first-child, td:first-child { text-align:left; }
+  tfoot td { font-weight:700; border-top:2px solid var(--ink); border-bottom:none; }
+  tfoot td:last-child { color:var(--accent); }
+  td .x { padding:2px 9px; font-size:12px; color:#c0392b; }
+  details summary { cursor:pointer; font-size:14px; color:var(--sub); padding:2px 0; }
+  .tools { display:flex; flex-wrap:wrap; gap:6px; }
+  .tools button { font-size:14px; }
+  .danger { color:#c0392b; }
+  .foot { font-size:12px; color:var(--sub); text-align:center; margin:12px 0 24px; line-height:1.6; word-break:break-all; }
+  .foot .bad { color:#c0392b; font-weight:600; }
+  @media (max-width:560px) {
+    .wrap { padding:8px; }
+    .top { gap:12px; } .top .val { font-size:19px; } .top .total .val { font-size:22px; }
+    .pick button { font-size:18px; padding:12px 0; }
+    .amt { grid-template-columns:repeat(3, 1fr); }
+    .amt button { padding:17px 0; font-size:20px; }
+  }
+  @media print {
+    body { background:#fff; } .noprint { display:none !important; } .card { border:none; padding:0; box-shadow:none; }
+    .top { position:static; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card top">
+    <div><div class="label">봉투</div><div class="val" id="count">0건</div></div>
+    <div><div class="label">식권 합계</div><div class="val" id="tickets">0장</div></div>
+    <div class="total"><div class="label">금액 합계</div><div class="val" id="total">0원</div></div>
+  </div>
+
+  <div class="card noprint">
+    <div class="sec"><span>① 식권수</span><b id="tkNow">1장</b></div>
+    <div class="pick tk" id="tkPick"></div>
+    <div class="sec" style="margin-top:12px"><span>② 금액 — 누르면 바로 추가</span></div>
+    <div class="pick amt" id="amtPick" style="margin-top:0"></div>
+    <form class="direct" id="direct" autocomplete="off">
+      <input id="fAmt" type="text" inputmode="numeric" placeholder="다른 금액 (예: 80000 또는 8)">
+      <button type="submit">추가</button>
+    </form>
+    <div class="last empty" id="last">식권수를 누르고 금액을 누르세요 (식권수는 기본 1장)</div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>금액</th><th>건수</th><th>식권</th><th>소계</th></tr></thead>
+      <tbody id="byAmt"></tbody>
+      <tfoot><tr><td>합계</td><td id="ftCount">0건</td><td id="ftTk">0장</td><td id="ftAmt">0원</td></tr></tfoot>
+    </table>
+  </div>
+
+  <div class="card">
+    <details id="logBox">
+      <summary>입력 기록 보기 (<span id="logCount">0</span>건) — 잘못 누른 것 지우기</summary>
+      <table style="margin-top:6px">
+        <thead><tr><th>순번</th><th>식권</th><th>금액</th><th class="noprint"></th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </details>
+  </div>
+
+  <div class="tools noprint">
+    <button id="btnCsv">엑셀(CSV) 저장</button>
+    <button id="btnPrint">인쇄</button>
+    <button id="btnFolder" hidden>저장 폴더 열기</button>
+    <button id="btnClear" class="danger">전체 삭제</button>
+  </div>
+  <div class="foot noprint" id="foot"></div>
+</div>
+
+<script>
+(() => {
+  const APP = window.__APP__ || null;     // Windows exe
+  const DROID = window.AndroidApp || null; // 안드로이드 앱
+  const KEY = 'chukui-quick-v1';
+  const $ = id => document.getElementById(id);
+  const won = n => (n || 0).toLocaleString('ko-KR') + '원';
+  const short = v => v % 10000 === 0 ? (v / 10000) + '만' : v.toLocaleString('ko-KR');
+  const parseAmt = s => {
+    let n = parseInt(String(s).replace(/[^\d]/g, ''), 10);
+    if (!n) return 0;
+    if (n < 1000) n *= 10000;   // 8 → 80,000
+    return n;
+  };
+
+  let state = { rows: [] };
+  const normalize = s => {
+    if (!s || !Array.isArray(s.rows)) return null;
+    s.rows = s.rows.map((r, i) => ({ id: r.id || Date.now() + i + Math.random(), no: Number(r.no) || i + 1,
+      tk: Math.max(0, parseInt(r.tk, 10) || 0), amt: Number(r.amt) || 0 }));
+    return s;
+  };
+
+  // ---------- 저장 ----------
+  const footBase = APP ? `데이터 파일: ${APP.dataPath}`
+    : DROID ? '인터넷 없이 작동 · 이 휴대폰에 자동 저장 · 앱을 지우면 기록도 지워지니 끝나면 CSV로 저장하세요'
+    : '인터넷 없이 작동 · 이 브라우저에 자동 저장됩니다';
+  const foot = (msg, bad) => {
+    $('foot').textContent = footBase;
+    if (msg) { const s = document.createElement('span'); s.className = bad ? 'bad' : ''; s.textContent = ' · ' + msg; $('foot').appendChild(s); }
+  };
+  const api = (path, body) => fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': APP.token }, body: JSON.stringify(body)
+  }).then(r => r.ok ? r.json() : r.text().then(t => { throw new Error(t || r.status); }));
+  let chain = Promise.resolve();
+  const save = () => {
+    if (APP) {
+      const snap = JSON.parse(JSON.stringify(state));
+      chain = chain.then(() => api('/api/data', snap)).then(() => foot('저장됨 ✓'))
+        .catch(err => { foot('저장 실패! ' + err.message, true); alert('파일 저장에 실패했습니다: ' + err.message); });
+      return;
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { alert('저장 공간 오류: CSV로 저장해 두세요.'); }
+  };
+  if (APP) {
+    state = normalize(APP.data) || state;
+    $('btnFolder').hidden = false;
+    setInterval(() => api('/api/ping', {}).catch(() => {}), 20000);
+    window.addEventListener('pagehide', () => navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(APP.token)));
+  } else {
+    try { state = normalize(JSON.parse(localStorage.getItem(KEY))) || state; } catch (e) {}
+  }
+  foot('');
+
+  // ---------- 버튼 ----------
+  let selTk = 1;
+  const setTk = n => {
+    selTk = n;
+    $('tkNow').textContent = n + '장';
+    $('tkPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n !== undefined ? Number(b.dataset.n) === n : n > 12));
+  };
+  for (let n = 0; n <= 12; n++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.n = n; b.textContent = n;
+    b.onclick = () => setTk(n);
+    $('tkPick').appendChild(b);
+  }
+  const more = document.createElement('button');
+  more.type = 'button'; more.textContent = '13+'; more.style.fontSize = '15px';
+  more.onclick = () => {
+    const v = parseInt(prompt('식권수를 입력하세요', '13'), 10);
+    if (Number.isFinite(v) && v >= 0) setTk(v);
+  };
+  $('tkPick').appendChild(more);
+  setTk(1);
+
+  [30000, 50000, 70000, 100000, 150000, 200000, 300000, 500000, 1000000].forEach(v => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = short(v);
+    b.onclick = () => add(v);
+    $('amtPick').appendChild(b);
+  });
+  $('fAmt').addEventListener('input', e => {
+    const d = e.target.value.replace(/[^\d]/g, '');
+    e.target.value = d ? Number(d).toLocaleString('ko-KR') : '';
+  });
+  $('direct').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = parseAmt($('fAmt').value);
+    if (!v) { $('fAmt').focus(); return; }
+    add(v); $('fAmt').value = ''; $('fAmt').blur();
+  });
+
+  const nextNo = () => state.rows.reduce((m, r) => Math.max(m, r.no), 0) + 1;
+
+  function showLast(r) {
+    const el = $('last');
+    if (!r) { el.className = 'last empty'; el.textContent = '식권수를 누르고 금액을 누르세요 (식권수는 기본 1장)'; return; }
+    el.className = 'last';
+    el.textContent = `✓ ${r.no}번 · 식권 ${r.tk}장 · ${won(r.amt)}`;
+    const u = document.createElement('button');
+    u.type = 'button'; u.textContent = '되돌리기';
+    u.onclick = () => {
+      state.rows = state.rows.filter(x => x.id !== r.id); save(); render();
+      showLast(null);
+      $('last').textContent = `${r.no}번(식권 ${r.tk}장 · ${won(r.amt)})을 취소했습니다`;
+    };
+    el.appendChild(u);
+  }
+
+  function add(amt) {
+    const r = { id: Date.now() + Math.random(), no: nextNo(), tk: selTk, amt };
+    state.rows.push(r); save();
+    setTk(1);
+    showLast(r); render();
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+
+  // ---------- 화면 ----------
+  function render() {
+    const rows = state.rows;
+    const total = rows.reduce((s, r) => s + r.amt, 0);
+    const tickets = rows.reduce((s, r) => s + r.tk, 0);
+    $('count').textContent = rows.length + '건';
+    $('tickets').textContent = tickets + '장';
+    $('total').textContent = won(total);
+    $('ftCount').textContent = rows.length + '건';
+    $('ftTk').textContent = tickets + '장';
+    $('ftAmt').textContent = won(total);
+
+    const g = {};
+    rows.forEach(r => { const k = g[r.amt] = g[r.amt] || { n: 0, tk: 0 }; k.n++; k.tk += r.tk; });
+    const keys = Object.keys(g).map(Number).sort((a, b) => a - b);
+    $('byAmt').innerHTML = keys.length ? keys.map(a =>
+      `<tr><td>${won(a)}</td><td>${g[a].n}건</td><td>${g[a].tk}장</td><td>${won(a * g[a].n)}</td></tr>`).join('')
+      : '<tr><td colspan="4" style="text-align:center;color:#777;padding:20px 0">아직 기록이 없습니다</td></tr>';
+
+    $('logCount').textContent = rows.length;
+    $('log').innerHTML = [...rows].reverse().map(r =>
+      `<tr data-id="${r.id}"><td>${r.no}</td><td>${r.tk}장</td><td>${won(r.amt)}</td><td class="noprint"><button class="x" data-a="del">삭제</button></td></tr>`).join('');
+  }
+
+  $('log').addEventListener('click', e => {
+    if (e.target.dataset.a !== 'del') return;
+    const id = Number(e.target.closest('tr').dataset.id);
+    const r = state.rows.find(x => x.id === id); if (!r) return;
+    if (confirm(`${r.no}번 (식권 ${r.tk}장, ${won(r.amt)})을 삭제할까요?`)) {
+      state.rows = state.rows.filter(x => x !== r); save(); render(); showLast(null);
+    }
+  });
+
+  // ---------- 내보내기 ----------
+  const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+  const download = (name, text, type) => {
+    if (DROID) { try { alert('저장했습니다:\n' + DROID.saveFile(name, text)); } catch (err) { alert('저장 실패: ' + err.message); } return; }
+    if (APP) return api('/api/export', { name, content: text }).then(r => alert('저장했습니다:\n' + r.path)).catch(err => alert('저장 실패: ' + err.message));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('btnCsv').onclick = () => {
+    const rows = [...state.rows].sort((a, b) => a.no - b.no);
+    const tk = rows.reduce((s, r) => s + r.tk, 0), amt = rows.reduce((s, r) => s + r.amt, 0);
+    const lines = ['순번,식권수,금액', ...rows.map(r => `${r.no},${r.tk},${r.amt}`), `합계(${rows.length}건),${tk},${amt}`, '', '금액,건수,식권,소계'];
+    const g = {};
+    rows.forEach(r => { const k = g[r.amt] = g[r.amt] || { n: 0, tk: 0 }; k.n++; k.tk += r.tk; });
+    Object.keys(g).map(Number).sort((a, b) => a - b).forEach(a => lines.push(`${a},${g[a].n},${g[a].tk},${a * g[a].n}`));
+    download('빠른집계_' + stamp() + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  };
+  $('btnPrint').onclick = () => { $('logBox').open = true; DROID ? DROID.print('축의금 빠른집계') : window.print(); };
+  $('btnFolder').onclick = () => api('/api/open-folder', {}).catch(err => alert(err.message));
+  $('btnClear').onclick = () => {
+    if (!state.rows.length) return;
+    if (confirm('모든 기록을 삭제할까요? (먼저 CSV 저장을 권장합니다)') && confirm('정말 삭제합니다. 되돌릴 수 없습니다.')) {
+      state.rows = []; save(); render(); showLast(null);
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

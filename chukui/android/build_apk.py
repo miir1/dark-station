@@ -209,6 +209,7 @@ def run(cmd, **kw):
 
 
 def main():
+    global PACKAGE, LABEL
     ap = argparse.ArgumentParser()
     ap.add_argument("--dx", required=True)
     ap.add_argument("--apksig", required=True)
@@ -218,7 +219,10 @@ def main():
     ap.add_argument("--html", default=os.path.join(HERE, "..", "index.html"))
     ap.add_argument("--icon", default=os.path.join(HERE, "icon192.png"))
     ap.add_argument("--out", required=True)
+    ap.add_argument("--package", default=PACKAGE, help="앱 패키지 이름 (앱마다 달라야 따로 설치됨)")
+    ap.add_argument("--label", default=LABEL, help="홈 화면에 보이는 앱 이름")
     a = ap.parse_args()
+    PACKAGE, LABEL = a.package, a.label
 
     work = tempfile.mkdtemp(prefix="chukui-apk-")
     try:

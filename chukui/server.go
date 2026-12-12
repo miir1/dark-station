@@ -16,19 +16,14 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	_ "embed"
 )
 
-//go:embed index.html
-var pageHTML string
+// pageHTML, appName, dataStem, mutexName, emptyData 는 page_*.go 에서 (빌드 태그로 선택)
+var dataFileName = dataStem + ".json"
 
 const (
-	appName      = "축의금 정산기"
-	dataFileName = "축의금_데이터.json"
-	backupDir    = "자동백업"
-	keepBackups  = 30
-	emptyData    = `{"title":"축의금 정산","rows":[]}`
+	backupDir   = "자동백업"
+	keepBackups = 30
 )
 
 type app struct {
@@ -84,9 +79,9 @@ func (a *app) startupBackup() {
 	if os.MkdirAll(bdir, 0o755) != nil {
 		return
 	}
-	name := "축의금_데이터_" + time.Now().Format("2006-01-02_150405") + ".json"
+	name := dataStem + "_" + time.Now().Format("2006-01-02_150405") + ".json"
 	_ = os.WriteFile(filepath.Join(bdir, name), b, 0o644)
-	entries, _ := filepath.Glob(filepath.Join(bdir, "축의금_데이터_*.json"))
+	entries, _ := filepath.Glob(filepath.Join(bdir, dataStem+"_*.json"))
 	sort.Strings(entries)
 	for len(entries) > keepBackups {
 		os.Remove(entries[0])

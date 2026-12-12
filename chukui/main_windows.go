@@ -51,9 +51,9 @@ func openURL(url string) {
 
 func main() {
 	// 같은 데이터 파일을 두 창이 동시에 고치지 않도록 한 번만 실행
-	name, _ := windows.UTF16PtrFromString(`Local\ChukuiJeongsangi`)
+	name, _ := windows.UTF16PtrFromString(`Local\` + mutexName)
 	if _, err := windows.CreateMutex(nil, false, name); err == windows.ERROR_ALREADY_EXISTS {
-		msgBox("축의금 정산기가 이미 실행 중입니다.\n작업 표시줄에서 열린 창을 확인해 주세요.", windows.MB_ICONINFORMATION)
+		msgBox(appName+"가 이미 실행 중입니다.\n작업 표시줄에서 열린 창을 확인해 주세요.", windows.MB_ICONINFORMATION)
 		return
 	}
 
@@ -81,7 +81,7 @@ func main() {
 		local = os.TempDir()
 	}
 	wv := webview2.NewWithOptions(webview2.WebViewOptions{
-		DataPath:  filepath.Join(local, "ChukuiJeongsangi", "WebView2"),
+		DataPath:  filepath.Join(local, mutexName, "WebView2"),
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
 			Title:  appName,
